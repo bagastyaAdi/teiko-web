@@ -187,13 +187,23 @@
     await refresh();
   }
 
-  // Foto HP bisa 5-10 MB: perkecil ke sisi terpanjang 1600px, JPEG (bucket menerima maks 3 MB, image/jpeg).
+  // Foto HP bisa 5-10 MB: perkecil ke JPEG maks 1 MB per peserta (bucket menerima maks 3 MB, image/jpeg).
+  // Mulai sisi terpanjang 1600px kualitas 0.8; kalau masih > 1 MB, turunkan kualitas lalu ukuran sampai muat.
+  const MAX_BYTES = 1024 * 1024;
   async function toJpeg(file) {
     const img = await createImageBitmap(file);
-    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
-    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('toBlob')), 'image/jpeg', 0.8));
+    let side = Math.min(1600, Math.max(img.width, img.height)), b;
+    for (;;) {
+      const k = side / Math.max(img.width, img.height);
+      const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      for (const q of [0.8, 0.7, 0.6]) {
+        b = await new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('toBlob')), 'image/jpeg', q));
+        if (b.size <= MAX_BYTES) return b;
+      }
+      if (side <= 800) return b; // ponytail: 800px q0.6 praktis selalu < 1 MB; bucket tetap menolak > 3 MB
+      side = Math.round(side * 0.8);
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
