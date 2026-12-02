@@ -29,7 +29,7 @@
     const box = document.getElementById('home-events');
     if (!box) return;
     const { data: events, error } = await db.from('site_content')
-      .select('id,title,subtitle,subtitle2,image_url,giveaway,is_active')
+      .select('*') // '*' supaya tidak error kalau kolom giveaway_min_purchase belum dibuat
       .ilike('id', 'event_%').eq('is_active', true);
     if (error || !events || !events.length) return;
     events.sort((a, b) => b.id.localeCompare(a.id));
@@ -75,7 +75,7 @@
         <div class="home-events__grid">${others.slice(0, 3).map(cardHtml).join('')}</div>` : ''}`;
 
     withGa.forEach(({ ev, entries }) => {
-      boards[ev.id] = { wheel: GiveawayWheel(document.querySelector(`#ga-${ev.id} canvas`)), entries, title: ev.title };
+      boards[ev.id] = { wheel: GiveawayWheel(document.querySelector(`#ga-${ev.id} canvas`)), entries, title: ev.title, min: ev.giveaway_min_purchase };
       render(ev.id);
     });
     box.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openForm(btn.dataset.open)));
@@ -106,6 +106,7 @@
           <span class="ga-home__kicker"><i class="bi bi-gift me-1"></i> Daftar Giveaway</span>
           <h3 id="ga-dialog-title"></h3>
           <p class="ga-home__note">Semua data wajib diisi <span class="ga-home__req">*</span></p>
+          <p class="ga-home__note ga-home__rule"></p>
           <label class="ga-home__label"><span>Nama lengkap <span class="ga-home__req">*</span></span>
             <input class="form-control" name="name" placeholder="Nama lengkap" maxlength="80" autocomplete="name" required></label>
           <label class="ga-home__label"><span>No. telp / WhatsApp <span class="ga-home__req">*</span></span>
@@ -131,6 +132,10 @@
     f.reset();
     f.querySelector('.ga-home__msg').textContent = '';
     dialog.querySelector('#ga-dialog-title').textContent = boards[id].title || 'Giveaway Teiko';
+    const min = boards[id].min;
+    dialog.querySelector('.ga-home__rule').textContent =
+      (min > 0 ? `Minimal belanja Rp ${Number(min).toLocaleString('id-ID')} dalam 1 struk. ` : '') +
+      'Struk dicek admin; struk yang tidak sesuai ketentuan atau dipakai dua kali dibatalkan.';
     dialog.showModal();
     f.elements.namedItem('name').focus();
   }
@@ -183,7 +188,7 @@
     }
     dialog.close();
     const action = document.querySelector(`#ga-${eventId} .ga-home__action`);
-    if (action) action.innerHTML = `<div class="ga-home__done"><i class="bi bi-check-circle me-1"></i> ${esc(name)}, kamu sudah terdaftar! Namamu sudah masuk roda undian.</div>`;
+    if (action) action.innerHTML = `<div class="ga-home__done"><i class="bi bi-check-circle me-1"></i> ${esc(name)}, kamu sudah terdaftar! Namamu masuk roda undian; struk kamu akan dicek admin.</div>`;
     await refresh();
   }
 

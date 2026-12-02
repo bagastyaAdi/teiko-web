@@ -1647,7 +1647,12 @@ window.openGiveaway = async (id) => {
       <div class="d-flex justify-content-between align-items-start mb-3 gap-3">
         <div>
           <h4 class="mb-1">Giveaway: ${escHtml(ev.title || 'Event')}</h4>
-          <p class="text-muted mb-0" style="font-size:.85rem;">Pendaftaran ${ev.giveaway ? '<strong class="text-success">dibuka</strong>' : '<strong>belum dibuka</strong> (buka di daftar event di atas)'}. Pemenang jadi warna emas di roda dan tidak bisa terpilih lagi. Cek foto struk sebelum spin (klik untuk perbesar); hapus peserta yang struknya tidak valid atau dipakai dua kali.</p>
+          <p class="text-muted mb-0" style="font-size:.85rem;">Pendaftaran ${ev.giveaway ? '<strong class="text-success">dibuka</strong>' : '<strong>belum dibuka</strong> (buka di daftar event di atas)'}. Cek foto struk (klik untuk perbesar), lalu tandai <strong>Valid</strong> atau <strong>Tidak valid</strong>. Hanya peserta valid yang ikut spin; yang tidak valid hilang dari roda di website. Pemenang jadi warna emas di roda dan tidak bisa terpilih lagi.</p>
+          <div class="d-flex align-items-center gap-2 mt-2 ga-hide-rec" style="font-size:.85rem;">
+            <label for="ga-min" class="mb-0">Minimal belanja 1 struk (Rp)</label>
+            <input id="ga-min" type="number" min="0" step="1000" class="form-control form-control-sm" style="max-width:140px;" value="${ev.giveaway_min_purchase ?? ''}" placeholder="tanpa minimum">
+            <button class="btn btn-sm btn-dark" onclick="saveGiveawayMin()">Simpan</button>
+          </div>
         </div>
         <div class="d-flex gap-2 ga-hide-rec">
           <button class="btn btn-dark" onclick="toggleRecordMode(true)" title="Sembunyikan sidebar & samarkan no. telp untuk rekam layar"><i class="bi bi-record-circle me-1"></i>Mode Rekam</button>
@@ -1676,7 +1681,7 @@ window.openGiveaway = async (id) => {
             <button class="btn btn-light btn-sm ga-hide-rec" onclick="loadGiveawayEntries()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
           </div>
           <div class="admin-table-wrap" style="max-height:420px; overflow:auto;"><table class="admin-table">
-            <thead><tr><th>#</th><th>Nama</th><th>No. Telp</th><th>Struk</th><th>Instagram</th><th>Daftar</th><th></th></tr></thead>
+            <thead><tr><th>#</th><th>Nama</th><th>No. Telp</th><th>Struk</th><th>Cek struk</th><th>Instagram</th><th>Daftar</th><th></th></tr></thead>
             <tbody id="ga-tbody"></tbody>
           </table></div>
         </div>
@@ -1710,24 +1715,34 @@ window.loadGiveawayEntries = async () => {
     const { data } = await sb.storage.from('giveaway-receipts').createSignedUrls(paths, 3600);
     (data || []).forEach(s => { if (s.signedUrl) signed[s.path] = s.signedUrl; });
   }
-  const pool = gaEntries.filter(e => !e.is_winner);
-  document.getElementById('ga-count').textContent = `${gaEntries.length} peserta, ${pool.length} ikut spin`;
+  const st = e => e.status || 'pending';
+  const valid = gaEntries.filter(e => st(e) === 'valid');
+  const n = s => gaEntries.filter(e => st(e) === s).length;
+  document.getElementById('ga-count').textContent =
+    `${gaEntries.length} peserta: ${valid.length} valid, ${n('pending')} belum dicek, ${n('invalid')} tidak valid. ${valid.filter(e => !e.is_winner).length} ikut spin`;
   document.getElementById('ga-tbody').innerHTML = gaEntries.map((e, i) => `
-    <tr${e.is_winner ? ' style="background:#FFF6DD;"' : ''}>
+    <tr${e.is_winner ? ' style="background:#FFF6DD;"' : st(e) === 'invalid' ? ' style="opacity:.5;"' : ''}>
       <td>${i + 1}</td>
       <td>${escHtml(e.name)}${e.is_winner ? ' <span class="badge bg-warning text-dark">Pemenang</span>' : ''}</td>
       <td><a class="ga-full" href="https://wa.me/${escHtml(e.phone.replace(/^\+/, '').replace(/^0/, '62'))}" target="_blank" rel="noopener">${escHtml(e.phone)}</a><span class="ga-mask">${escHtml(maskPhone(e.phone))}</span></td>
       <td>${signed[e.receipt_image]
         ? `<a href="${escHtml(signed[e.receipt_image])}" target="_blank" rel="noopener" title="Buka foto struk"><img src="${escHtml(signed[e.receipt_image])}" alt="Struk" style="width:48px;height:48px;object-fit:cover;border-radius:6px;"></a>`
         : `<span style="font-family:monospace;">${escHtml(e.receipt || '-')}</span>`}</td>
+      <td style="white-space:nowrap;">
+        <span class="ga-show-rec">${st(e) === 'valid' ? 'Valid' : ''}</span>
+        <span class="ga-hide-rec">
+          <button class="btn btn-sm ${st(e) === 'valid' ? 'btn-success' : 'btn-outline-success'}" onclick="setGiveawayStatus('${e.id}', '${st(e) === 'valid' ? 'pending' : 'valid'}')" title="Struk sesuai ketentuan"><i class="bi bi-check-lg"></i> Valid</button>
+          <button class="btn btn-sm ${st(e) === 'invalid' ? 'btn-danger' : 'btn-outline-danger'}" onclick="setGiveawayStatus('${e.id}', '${st(e) === 'invalid' ? 'pending' : 'invalid'}')" title="Struk tidak sesuai ketentuan"><i class="bi bi-x-lg"></i> Tidak</button>
+        </span>
+      </td>
       <td><a href="https://instagram.com/${escHtml(e.instagram)}" target="_blank" rel="noopener">@${escHtml(e.instagram)}</a></td>
       <td style="white-space:nowrap; font-size:.8rem;">${new Date(e.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</td>
       <td style="white-space:nowrap;" class="ga-hide-rec">
         ${e.is_winner ? `<button class="btn-icon" onclick="setGiveawayWinner('${e.id}', false)" title="Batalkan pemenang"><i class="bi bi-arrow-counterclockwise"></i></button>` : ''}
         <button class="btn-icon btn-icon-danger" onclick="deleteGiveawayEntry('${e.id}')" title="Hapus peserta"><i class="bi bi-trash"></i></button>
       </td>
-    </tr>`).join('') || '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada peserta.</td></tr>';
-  gaWheel.set(gaEntries, true);
+    </tr>`).join('') || '<tr><td colspan="8" class="text-center text-muted py-4">Belum ada peserta.</td></tr>';
+  gaWheel.set(valid, true);
   updateGiveawayProgress();
 };
 
@@ -1746,6 +1761,32 @@ function updateGiveawayProgress() {
   const btn = document.getElementById('ga-spin-btn');
   if (!gaWheel.spinning) btn.disabled = done;
 }
+
+// Klik tombol yang sudah aktif = kembali ke "belum dicek".
+window.setGiveawayStatus = async (id, status) => {
+  try {
+    const { error } = await sb.from('giveaway_entries').update({ status }).eq('id', id);
+    if (error) throw error;
+    await loadGiveawayEntries();
+  } catch (err) {
+    showToast('Gagal simpan status: ' + err.message + ' (sudah jalankan supabase/giveaway_validasi.sql?)', 'error');
+  }
+};
+
+window.saveGiveawayMin = async () => {
+  const raw = document.getElementById('ga-min').value.trim();
+  const min = raw === '' ? null : Math.max(0, Math.round(Number(raw)));
+  if (raw !== '' && !Number.isFinite(min)) return showToast('Isi angka, contoh 50000.', 'error');
+  try {
+    const { error } = await sb.from('site_content').update({ giveaway_min_purchase: min }).eq('id', gaEventId);
+    if (error) throw error;
+    const ev = eventsAdminData.find(e => e.id === gaEventId);
+    if (ev) ev.giveaway_min_purchase = min;
+    showToast(min ? `Minimal belanja Rp ${min.toLocaleString('id-ID')} disimpan, tampil di form daftar.` : 'Minimal belanja dihapus.');
+  } catch (err) {
+    showToast('Gagal: ' + err.message + ' (sudah jalankan supabase/giveaway_validasi.sql?)', 'error');
+  }
+};
 
 // 081234567890 -> 0812****7890 (dipakai saat Mode Rekam)
 const maskPhone = p => p.length > 8 ? p.slice(0, 4) + '****' + p.slice(-4) : p.replace(/\d(?=\d{2})/g, '*');
@@ -1809,7 +1850,7 @@ window.spinGiveaway = () => {
   const btn = document.getElementById('ga-spin-btn');
   if (gaEntries.filter(e => e.is_winner).length >= giveawayTarget()) return showToast('Jumlah pemenang sudah tercapai. Naikkan angka "Cari ... pemenang" untuk lanjut.', 'error');
   const started = gaWheel.spin(winner => { btn.disabled = false; announceGiveawayWinner(winner); });
-  if (!started) { if (!gaWheel.spinning) showToast('Belum ada peserta yang bisa di-spin.', 'error'); return; }
+  if (!started) { if (!gaWheel.spinning) showToast('Belum ada peserta valid yang bisa di-spin. Cek struk dulu, tandai Valid.', 'error'); return; }
   btn.disabled = true;
   document.getElementById('ga-winner').innerHTML = '';
 };
