@@ -1647,7 +1647,7 @@ window.openGiveaway = async (id) => {
       <div class="d-flex justify-content-between align-items-start mb-3 gap-3">
         <div>
           <h4 class="mb-1">Giveaway: ${escHtml(ev.title || 'Event')}</h4>
-          <p class="text-muted mb-0" style="font-size:.85rem;">Pendaftaran ${ev.giveaway ? '<strong class="text-success">dibuka</strong>' : '<strong>belum dibuka</strong> (buka di daftar event di atas)'}. Pemenang tidak ikut putaran berikutnya. Cek foto struk sebelum spin (klik untuk perbesar); hapus peserta yang struknya tidak valid atau dipakai dua kali.</p>
+          <p class="text-muted mb-0" style="font-size:.85rem;">Pendaftaran ${ev.giveaway ? '<strong class="text-success">dibuka</strong>' : '<strong>belum dibuka</strong> (buka di daftar event di atas)'}. Pemenang jadi warna emas di roda dan tidak bisa terpilih lagi. Cek foto struk sebelum spin (klik untuk perbesar); hapus peserta yang struknya tidak valid atau dipakai dua kali.</p>
         </div>
         <div class="d-flex gap-2 ga-hide-rec">
           <button class="btn btn-dark" onclick="toggleRecordMode(true)" title="Sembunyikan sidebar & samarkan no. telp untuk rekam layar"><i class="bi bi-record-circle me-1"></i>Mode Rekam</button>
@@ -1661,7 +1661,13 @@ window.openGiveaway = async (id) => {
             <div style="position:absolute; left:50%; top:-6px; transform:translateX(-50%); width:0; height:0; border-left:14px solid transparent; border-right:14px solid transparent; border-top:26px solid #111; z-index:1;"></div>
             <canvas id="ga-wheel" width="720" height="720" style="width:100%; height:auto; display:block;"></canvas>
           </div>
-          <button class="btn btn-dark px-5 mt-3" id="ga-spin-btn" onclick="spinGiveaway()"><i class="bi bi-arrow-repeat me-1"></i> Spin</button>
+          <div class="d-flex align-items-center justify-content-center gap-2 mt-3 ga-hide-rec" style="font-size:.85rem;">
+            <label for="ga-target" class="mb-0">Cari</label>
+            <input id="ga-target" type="number" min="1" step="1" class="form-control form-control-sm" style="max-width:70px;" value="${localStorage.getItem('ga-target-' + id) || 1}" onchange="setGiveawayTarget(this.value)">
+            <span>pemenang</span>
+          </div>
+          <div id="ga-progress" class="fw-semibold mt-2" style="color:#8a6d1f;"></div>
+          <button class="btn btn-dark px-5 mt-2" id="ga-spin-btn" onclick="spinGiveaway()"><i class="bi bi-arrow-repeat me-1"></i> Spin</button>
           <div id="ga-winner" class="mt-3"></div>
         </div>
         <div class="col-lg-7">
@@ -1722,7 +1728,24 @@ window.loadGiveawayEntries = async () => {
       </td>
     </tr>`).join('') || '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada peserta.</td></tr>';
   gaWheel.set(gaEntries, true);
+  updateGiveawayProgress();
 };
+
+// Target jumlah pemenang disimpan di browser ini saja (per event).
+function giveawayTarget() { return Math.max(1, parseInt(document.getElementById('ga-target')?.value, 10) || 1); }
+window.setGiveawayTarget = (v) => {
+  localStorage.setItem('ga-target-' + gaEventId, Math.max(1, parseInt(v, 10) || 1));
+  updateGiveawayProgress();
+};
+function updateGiveawayProgress() {
+  const won = gaEntries.filter(e => e.is_winner).length, target = giveawayTarget();
+  const done = won >= target;
+  document.getElementById('ga-progress').innerHTML = done
+    ? `<i class="bi bi-trophy-fill me-1"></i>Selesai: ${won} dari ${target} pemenang`
+    : `Pemenang ${won} dari ${target}`;
+  const btn = document.getElementById('ga-spin-btn');
+  if (!gaWheel.spinning) btn.disabled = done;
+}
 
 // 081234567890 -> 0812****7890 (dipakai saat Mode Rekam)
 const maskPhone = p => p.length > 8 ? p.slice(0, 4) + '****' + p.slice(-4) : p.replace(/\d(?=\d{2})/g, '*');
@@ -1784,6 +1807,7 @@ window.deleteGiveawayVideo = async () => {
 
 window.spinGiveaway = () => {
   const btn = document.getElementById('ga-spin-btn');
+  if (gaEntries.filter(e => e.is_winner).length >= giveawayTarget()) return showToast('Jumlah pemenang sudah tercapai. Naikkan angka "Cari ... pemenang" untuk lanjut.', 'error');
   const started = gaWheel.spin(winner => { btn.disabled = false; announceGiveawayWinner(winner); });
   if (!started) { if (!gaWheel.spinning) showToast('Belum ada peserta yang bisa di-spin.', 'error'); return; }
   btn.disabled = true;
