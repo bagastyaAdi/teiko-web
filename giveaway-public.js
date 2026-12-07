@@ -107,8 +107,8 @@
           <h3 id="ga-dialog-title"></h3>
           <p class="ga-home__note">Semua data wajib diisi <span class="ga-home__req">*</span></p>
           <p class="ga-home__note ga-home__rule"></p>
-          <label class="ga-home__label"><span>Nama lengkap <span class="ga-home__req">*</span></span>
-            <input class="form-control" name="name" placeholder="Nama lengkap" maxlength="80" autocomplete="name" required></label>
+          <label class="ga-home__label"><span>Nama <span class="ga-home__req">*</span></span>
+            <input class="form-control" name="name" placeholder="Nama" maxlength="80" autocomplete="name" required></label>
           <label class="ga-home__label"><span>No. telp / WhatsApp <span class="ga-home__req">*</span></span>
             <input class="form-control" name="phone" type="tel" placeholder="08..." autocomplete="tel" inputmode="tel" required></label>
           <label class="ga-home__label"><span>Foto struk belanja Teiko <span class="ga-home__req">*</span></span>
@@ -135,7 +135,7 @@
     const min = boards[id].min;
     dialog.querySelector('.ga-home__rule').textContent =
       (min > 0 ? `Minimal belanja Rp ${Number(min).toLocaleString('id-ID')} dalam 1 struk. ` : '') +
-      'Struk dicek admin; struk yang tidak sesuai ketentuan atau dipakai dua kali dibatalkan.';
+      'Struk dicek admin; struk yang tidak sesuai ketentuan atau dipakai dua kali dibatalkan. Pastikan kamu sudah follow kami di Instagram ya!';
     dialog.showModal();
     f.elements.namedItem('name').focus();
   }
@@ -168,7 +168,7 @@
     const photo = f.elements.namedItem('receipt').files[0];
     const instagram = val('instagram').trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/.*$/, '');
     const fail = t => { msg.className = 'ga-home__msg is-error'; msg.textContent = t; };
-    if (name.length < 2) return fail('Isi nama lengkap.');
+    if (name.length < 2) return fail('Isi nama.');
     if (!/^\+?[0-9]{8,15}$/.test(phone)) return fail('No. telp harus 8-15 angka.');
     if (!photo || !photo.type.startsWith('image/')) return fail('Upload foto struk belanja Teiko.');
     if (!/^[A-Za-z0-9._]{1,30}$/.test(instagram)) return fail('Username Instagram tidak valid.');
