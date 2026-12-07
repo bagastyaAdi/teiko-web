@@ -135,7 +135,10 @@
     const min = boards[id].min;
     dialog.querySelector('.ga-home__rule').textContent =
       (min > 0 ? `Minimal belanja Rp ${Number(min).toLocaleString('id-ID')} dalam 1 struk. ` : '') +
-      'Struk dicek admin; struk yang tidak sesuai ketentuan atau dipakai dua kali dibatalkan. Pastikan kamu sudah follow kami di Instagram ya!';
+      'Struk dicek admin; struk yang tidak sesuai ketentuan atau dipakai dua kali dibatalkan. ';
+    const strong = document.createElement('strong');
+    strong.textContent = 'Pastikan kamu sudah follow kami di Instagram ya!';
+    dialog.querySelector('.ga-home__rule').appendChild(strong);
     dialog.showModal();
     f.elements.namedItem('name').focus();
   }
